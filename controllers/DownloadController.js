@@ -42,11 +42,30 @@ async function showDownload(req, res, next) {
 }
 
 /**
- * GET /download/arquivo - entrega o arquivo e consome o credito.
+ * Confirma que a resposta entregou o arquivo inteiro, e nao apenas um trecho.
  *
- * O credito e consumido ANTES do envio comecar: no instante em que o download
- * inicia, o CPF deixa de ter acesso ate um novo pagamento.
- * Se o arquivo nao existir, o credito NAO e consumido.
+ * res.download aceita requisições com cabecalho Range (retomada de download).
+ * Nesse caso o status e 206 e o Content-Range indica o trecho enviado. Um trecho
+ * nao representa a entrega do produto, entao o credito nao pode ser consumido.
+ */
+function isFullDelivery(res) {
+  const contentRange = res.getHeader('Content-Range');
+  if (!contentRange) return true; // resposta 200: arquivo completo
+
+  const match = /-(\d+)\/(\d+)\s*$/.exec(String(contentRange));
+  if (!match) return false;
+
+  const end = Number(match[1]);
+  const total = Number(match[2]);
+  return total > 0 && end === total - 1;
+}
+
+/**
+ * GET /download/arquivo - entrega o arquivo e consome o credito ao concluir.
+ *
+ * O credito e autorizado antes do envio, mas so consumido quando o arquivo
+ * chega ao fim. Se a conexao cair no meio de um download grande, o CPF continua
+ * com o acesso liberado para tentar de novo, sem pagar outra vez.
  */
 async function downloadFile(req, res, next) {
   try {
@@ -69,21 +88,59 @@ async function downloadFile(req, res, next) {
       });
     }
 
-    await DownloadService.logDownload({
-      customerId: customer.id,
-      creditId: result.credit.id,
-      ip: req.ip,
-      userAgent: (req.headers['user-agent'] || '').slice(0, 255),
-    });
+    logger.info('Download iniciado', { customerId: customer.id, creditId: result.credit.id });
 
-    logger.info('Download liberado', { customerId: customer.id, creditId: result.credit.id });
+    // Consome o credito uma unica vez, apenas apos a entrega completa.
+    let settled = false;
+    const finalize = async () => {
+      if (settled) return;
+      settled = true;
+
+      if (!isFullDelivery(res)) {
+        logger.info('Resposta parcial: credito preservado', {
+          customerId: customer.id,
+          status: res.statusCode,
+        });
+        return;
+      }
+
+      try {
+        const credit = await DownloadService.confirmDownload(customer.id);
+        if (!credit) return; // ja consumido por outra requisicao
+
+        await DownloadService.logDownload({
+          customerId: customer.id,
+          creditId: credit.id,
+          ip: req.ip,
+          userAgent: (req.headers['user-agent'] || '').slice(0, 255),
+        });
+
+        logger.info('Download concluido, credito consumido', {
+          customerId: customer.id,
+          creditId: credit.id,
+        });
+      } catch (err) {
+        logger.error('Falha ao consumir o credito apos o download', {
+          error: err.message,
+          customerId: customer.id,
+        });
+      }
+    };
+
+    // "finish" so dispara quando a resposta termina de ser enviada por completo.
+    res.on('finish', finalize);
 
     return res.download(result.filePath, config.download.fileName, (err) => {
       if (err) {
-        // Cabecalhos ja enviados: apenas registra. O credito permanece consumido.
-        logger.warn('Falha ao enviar o arquivo', { error: err.message, customerId: customer.id });
+        // Cliente cancelou ou a conexao caiu: o credito permanece disponivel.
+        logger.warn('Download interrompido: credito preservado', {
+          error: err.message,
+          customerId: customer.id,
+        });
         if (!res.headersSent) next(err);
+        return;
       }
+      finalize();
     });
   } catch (err) {
     return next(err);
