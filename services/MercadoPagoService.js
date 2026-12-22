@@ -56,6 +56,22 @@ async function getPayment(providerPaymentId) {
 }
 
 /**
+ * O Mercado Pago devolve o QR Code como base64 puro, SEM o prefixo de data URI.
+ * Sem o prefixo o navegador trata o valor como caminho de arquivo e a imagem
+ * quebra. Tambem removemos qualquer caractere fora do alfabeto base64.
+ */
+const BASE64_IMAGE_PREFIX = 'data:image/png;base64,';
+
+function toDataUriImage(base64) {
+  if (!base64) return null;
+  const value = String(base64).trim();
+  if (value.startsWith('data:')) return value;
+  const clean = value.replace(/[^A-Za-z0-9+/=]/g, '');
+  if (!clean) return null;
+  return BASE64_IMAGE_PREFIX + clean;
+}
+
+/**
  * Extrai do retorno do Mercado Pago apenas os campos que persistimos.
  */
 function extractPixData(result) {
@@ -65,7 +81,7 @@ function extractPixData(result) {
     status: result ? result.status : null,
     statusDetail: result ? result.status_detail : null,
     qrCode: tx.qr_code || null,
-    qrCodeBase64: tx.qr_code_base64 || null,
+    qrCodeBase64: toDataUriImage(tx.qr_code_base64),
     ticketUrl: tx.ticket_url || null,
   };
 }
@@ -102,6 +118,7 @@ module.exports = {
   createPixPayment,
   getPayment,
   extractPixData,
+  toDataUriImage,
   normalizeStatus,
   isFinalStatus,
 };

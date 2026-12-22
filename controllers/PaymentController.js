@@ -3,6 +3,7 @@
 const AccessCredit = require('../models/AccessCredit');
 const Payment = require('../models/Payment');
 const PaymentService = require('../services/PaymentService');
+const MercadoPagoService = require('../services/MercadoPagoService');
 const config = require('../config/env');
 const logger = require('../utils/logger');
 
@@ -46,7 +47,8 @@ async function showPayment(req, res, next) {
         reference: current.externalReference,
         amount: Number(current.amount).toFixed(2),
         qrCode: current.qrCode,
-        qrCodeBase64: current.qrCodeBase64,
+        // Normaliza tambem aqui para cobrancas antigas ja gravadas sem o prefixo.
+        qrCodeBase64: MercadoPagoService.toDataUriImage(current.qrCodeBase64),
         ticketUrl: current.ticketUrl,
       },
       expirationMinutes: config.business.pixExpirationMinutes,

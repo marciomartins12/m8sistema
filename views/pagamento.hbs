@@ -7,7 +7,7 @@
   <div class="pix">
     <div class="pix-qr">
       {{#if payment.qrCodeBase64}}
-        <img src="{{payment.qrCodeBase64}}" alt="QR Code PIX" width="240" height="240" />
+        <img src="{{{payment.qrCodeBase64}}}" alt="QR Code PIX" width="240" height="240" />
       {{else}}
         <div class="alert alert-error">Nao foi possivel gerar o QR Code.</div>
       {{/if}}
