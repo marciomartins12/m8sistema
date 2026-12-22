@@ -20,6 +20,8 @@ async function main() {
     user: config.db.user,
     password: config.db.password,
     multipleStatements: true,
+    // MySQL 8 (caching_sha2_password): conexao local, troca de chave interna.
+    allowPublicKeyRetrieval: true,
   });
 
   try {

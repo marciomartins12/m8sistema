@@ -5,6 +5,10 @@ const config = require('./env');
 
 /**
  * Pool unico de conexoes MySQL usado pela aplicacao inteira.
+ *
+ * allowPublicKeyRetrieval: necessario no MySQL 8 com autenticacao
+ * caching_sha2_password. Como a conexao e local (127.0.0.1), a troca da
+ * chave publica ocorre dentro do proprio servidor, sem trafego exposto.
  */
 const pool = mysql.createPool({
   host: config.db.host,
@@ -17,6 +21,7 @@ const pool = mysql.createPool({
   queueLimit: 0,
   charset: 'utf8mb4',
   dateStrings: false,
+  allowPublicKeyRetrieval: true,
 });
 
 async function testConnection() {
