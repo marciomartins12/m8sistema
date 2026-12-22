@@ -1,0 +1,35 @@
+<section class="card card-narrow">
+  <h1 class="title">Identificacao</h1>
+  <p class="muted">
+    Informe seu CPF para vincular sua conta. O acesso ao arquivo e liberado apos o pagamento de
+    <strong>R$ {{price}}</strong>.
+  </p>
+
+  {{#if error}}
+    <div class="alert alert-error">{{error}}</div>
+  {{/if}}
+
+  <form method="post" action="/identificar" class="form" autocomplete="off" novalidate>
+    <label for="cpf">CPF</label>
+    <input
+      id="cpf"
+      name="cpf"
+      type="text"
+      inputmode="numeric"
+      placeholder="000.000.000-00"
+      maxlength="14"
+      value="{{cpfValue}}"
+      autocomplete="off"
+      required
+    />
+    <button type="submit" class="btn btn-primary">Continuar</button>
+  </form>
+
+  <ol class="steps">
+    <li><span class="step-num">1</span> Informe o CPF</li>
+    <li><span class="step-num">2</span> Pague R$ {{price}} via PIX</li>
+    <li><span class="step-num">3</span> Baixe o arquivo</li>
+  </ol>
+</section>
+
+<script src="/js/cpf.js"></script>

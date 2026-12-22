@@ -1,0 +1,3 @@
+Coloque aqui o arquivo que sera entregue no download.
+O caminho e o nome sao configurados no .env (DOWNLOAD_FILE_PATH e DOWNLOAD_FILE_NAME).
+Exemplo: storage/arquivo.zip
